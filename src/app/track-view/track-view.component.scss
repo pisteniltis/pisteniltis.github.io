@@ -154,6 +154,18 @@ youtube-player {
     opacity: 1;
 }
 
+.look-surface {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    cursor: grab;
+    touch-action: none;
+}
+
+.look-surface:active {
+    cursor: grabbing;
+}
+
 youtube-player.no-video {
     opacity: 0;
 }

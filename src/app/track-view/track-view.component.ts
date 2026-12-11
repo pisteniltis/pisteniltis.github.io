@@ -96,6 +96,11 @@ export class TrackViewComponent implements AfterViewInit, OnInit  {
   updatePosition = true;
   currentVideo?: string;
   currentCoords?: Coords;
+  private lookDrag?: { x: number; y: number; yaw: number; pitch: number };
+  private mapFollowPausedUntil = 0;
+  private manualLookUntil = 0;
+  private smoothedYaw: number | null = null;
+  private lastYawUpdate = 0;
 
   autoMode = true;
   videoMode?: VideoMode;
@@ -122,6 +127,10 @@ export class TrackViewComponent implements AfterViewInit, OnInit  {
 
     this.setupMapType();
 
+    google.maps.event.addListener(this.googleMap.googleMap!, "drag", () => {
+      this.mapFollowPausedUntil = Date.now() + 5000;
+    });
+
     google.maps.event.addListener(this.googleMap.googleMap!, "click", (data:any) => {
       console.log(JSON.stringify(data.latLng));
     });
@@ -130,7 +139,7 @@ export class TrackViewComponent implements AfterViewInit, OnInit  {
       this.currentTime = params.has('t') ? +params.get('t')! : (track.start || 0);
       var mode = params.get('m') as VideoMode;
       if (mode == null || Object.values(VideoMode).indexOf(mode) < 0) mode = VideoMode.pip;
-      if (!this.isVideoModeAvailable(mode, track)) mode = VideoMode.front;
+      mode = this.getAvailableVideoMode(mode, track);
       //console.log("starting" + track.nr + "@" + this.currentTime);
       if (this.currentTrack?.nr != track.nr || this.videoMode != mode)
       {
@@ -142,6 +151,9 @@ export class TrackViewComponent implements AfterViewInit, OnInit  {
         if (this.currentTrack.polyline) this.setWeight(this.currentTrack, WEIGHT_CURRENT);
         if (highlightTrack?.polyline) this.setWeight(highlightTrack, WEIGHT_CURRENT);
         this.videoMode = mode;
+        this.smoothedYaw = null;
+        this.lastYawUpdate = 0;
+        this.manualLookUntil = 0;
         if (this.youtubePlayer && this.isVideo) this.currentVideo = this.youtubePlayer.videoId = this.videoMode == VideoMode._360 ? this.currentTrack.video : this.videoMode == VideoMode.back ? this.currentTrack.videoBack : this.currentTrack.video2D;
         if (this.youtubePlayer2 && this.isVideo && this.videoMode == VideoMode.pip) this.youtubePlayer2.videoId = this.currentTrack.videoBack;
         const links = (this.getAllLinksFrom(false, this.currentTime + 10) || []).map(l => l.nr).concat([track.nr]);
@@ -281,6 +293,39 @@ export class TrackViewComponent implements AfterViewInit, OnInit  {
     return (this.youtubePlayer as any)?._player?.playerInfo?.sphericalProperties?.yaw;
   }
 
+  public startLook(event: PointerEvent)
+  {
+    if (this.videoMode !== VideoMode._360 || !this.youtubePlayer || event.button !== 0) return;
+    const view = (this.youtubePlayer as any)._player?.getSphericalProperties?.() || {};
+    this.lookDrag = { x: event.clientX, y: event.clientY, yaw: view.yaw || 0, pitch: view.pitch || 0 };
+    this.manualLookUntil = Date.now() + 5000;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+
+  public moveLook(event: PointerEvent)
+  {
+    if (!this.lookDrag || !this.youtubePlayer) return;
+    const player = (this.youtubePlayer as any)._player;
+    const view = player?.getSphericalProperties?.() || {};
+    player?.setSphericalProperties?.({
+      yaw: this.lookDrag.yaw - (event.clientX - this.lookDrag.x) * 0.25,
+      pitch: Math.max(-90, Math.min(90, this.lookDrag.pitch + (event.clientY - this.lookDrag.y) * 0.25)),
+      fov: view.fov || 100
+    });
+  }
+
+  public endLook(event: PointerEvent)
+  {
+    this.lookDrag = undefined;
+    this.manualLookUntil = Date.now() + 5000;
+    const player = (this.youtubePlayer as any)?._player;
+    const view = player?.getSphericalProperties?.() || {};
+    if (typeof view.yaw === 'number') this.smoothedYaw = this.normalizeYaw(view.yaw);
+    this.lastYawUpdate = Date.now();
+    const target = event.currentTarget as HTMLElement;
+    if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+  }
+
   private getDashedLine(weight: number)
   {
     return [ {icon: {
@@ -329,18 +374,54 @@ export class TrackViewComponent implements AfterViewInit, OnInit  {
     this.currentNavigation = this.trackService.getNavigationByTimeDiff(this.currentTrack!, time);
     this.showAsTrack = this.currentNavigation?.showAs ? this.trackService.tracksById[this.currentNavigation!.showAs!] : this.currentTrack;
     this.currentCoords = this.trackService.getCoordsByTimeDiff(this.currentTrack!, time);
+    this.followTrackDirection();
     //console.log(time + " " + JSON.stringify(this.currentCoords) + " " + JSON.stringify(this.currentNavigation));
     if (this.currentCoords?.ele && this.eleSlider) this.eleSlider.value = Math.trunc(this.currentCoords.ele);
     if (this.plan) this.currentCoords = this.trackService.getCoordsByCoordsAndTimeDiff(time, this.currentTrack!.planCoords);
     if (this.currentCoords) 
     {
       this.positionMarker?.setPosition(this.currentCoords);
-      this.googleMap.googleMap?.setCenter(this.currentCoords);
+      if (Date.now() >= this.mapFollowPausedUntil) this.googleMap.googleMap?.setCenter(this.currentCoords);
     }
     if (this.positionSlider && this.updatePosition) this.positionSlider.value = time;
     this.currentLinksLeft = this.getCurrentLinks("left").reverse();
     this.currentLinksRight = this.getCurrentLinks("right");
     this.allLinks = undefined;
+  }
+
+  private followTrackDirection(): void
+  {
+    if (this.videoMode !== VideoMode._360 || this.lookDrag || Date.now() < this.manualLookUntil || !this.currentTrack?.coords?.length) return;
+    const player = (this.youtubePlayer as any)?._player;
+    if (!player?.setSphericalProperties) return;
+    const behind = this.trackService.getCoordsByTimeDiff(this.currentTrack, Math.max(0, this.currentTime - 2));
+    const ahead = this.trackService.getCoordsByTimeDiff(this.currentTrack, this.currentTime + 4);
+    if (!behind || !ahead) return;
+    const toRad = Math.PI / 180;
+    const lat1 = behind.lat * toRad;
+    const lat2 = ahead.lat * toRad;
+    const deltaLng = (ahead.lng - behind.lng) * toRad;
+    if (Math.abs(deltaLng) + Math.abs(lat2 - lat1) < 1e-8) return;
+    const bearing = Math.atan2(
+      Math.sin(deltaLng) * Math.cos(lat2),
+      Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(deltaLng)
+    ) / toRad;
+    // YouTube yaw increases to the left; compass bearing increases clockwise.
+    const targetYaw = this.normalizeYaw((this.currentTrack.rotation || 0) - bearing);
+    const view = player.getSphericalProperties?.() || {};
+    const now = Date.now();
+    const deltaSeconds = this.lastYawUpdate ? Math.min((now - this.lastYawUpdate) / 1000, 0.25) : 0.1;
+    this.lastYawUpdate = now;
+    if (this.smoothedYaw === null) this.smoothedYaw = this.normalizeYaw(typeof view.yaw === 'number' ? view.yaw : 0);
+    const shortestTurn = ((targetYaw - this.smoothedYaw + 540) % 360) - 180;
+    const blend = 1 - Math.exp(-deltaSeconds / 0.9);
+    this.smoothedYaw = this.normalizeYaw(this.smoothedYaw + shortestTurn * blend);
+    player.setSphericalProperties({ yaw: this.smoothedYaw, pitch: 0, fov: view.fov || 100 });
+  }
+
+  private normalizeYaw(yaw: number): number
+  {
+    return ((yaw % 360) + 360) % 360;
   }
 
   private getLinkItems(links: Link[], keepPos: boolean): LinkItem[]
@@ -524,6 +605,12 @@ export class TrackViewComponent implements AfterViewInit, OnInit  {
   public get availableVideoModes()
   {
     return Object.values(VideoMode).filter(m => this.isVideoModeAvailable(m));
+  }
+
+  private getAvailableVideoMode(preferredMode: VideoMode, track?: Track): VideoMode
+  {
+    if (this.isVideoModeAvailable(preferredMode, track)) return preferredMode;
+    return Object.values(VideoMode).find(mode => this.isVideoModeAvailable(mode, track)) || preferredMode;
   }
 
   public isVideoModeAvailable(mode: VideoMode, track?: Track)

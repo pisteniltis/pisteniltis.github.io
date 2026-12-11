@@ -34,6 +34,7 @@
         (ready)="onReady($event)"
         [playerVars]="{rel: 0, autoplay: 1, modestbranding: 1, fs: 0, showinfo: 0, controls: 0, enablejsapi: 1, origin: document.domain}">
     </youtube-player>
+    <div *ngIf="videoMode == '360'" class="look-surface" (pointerdown)="startLook($event)" (pointermove)="moveLook($event)" (pointerup)="endLook($event)" (pointercancel)="endLook($event)" aria-label="Ziehen, um die 360-Grad-Blickrichtung zu ändern"></div>
     <youtube-player class="youtube-player2" *ngIf="videoMode=='pip'" [class.no-video]="!isVideo" #youtubePlayer2
         [videoId]="currentTrack?.videoBack"
         [startSeconds]="currentTrack?.start"
