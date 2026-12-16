@@ -236,8 +236,9 @@
       "labelPosition": { "lat":46.91548059361249,"lng":13.869230510750578 },
       "planLabelPosition": {"lat":-0.002842302020450834,"lng":0.005989372730255127},
       "navigation": [
-        { "timeDiff": 0, "links": [ { "nr": 9, "position": "left" } ] },
-        { "timeDiff": 5},
+        { "timeDiff": 0, "links": [ { "nr": 9, "position": "left" }, { "nr": "nf", "position": "left" } ] },
+        { "timeDiff": 5, "links": [ { "nr": "nf", "position": "left" } ] },
+        { "timeDiff": 10},
         { "timeDiff": 87, "links": [ { "nr": 13, "position": "left" } ] },
         { "timeDiff": 92},
         { "timeDiff": 128, "links": [ { "nr": "panorama", "position": "right" } ] }
@@ -250,11 +251,19 @@
       "image": "assets/turrach/images/13.png",
       "color": "red",
       "labelPosition": {"lat":46.917087476705035,"lng":13.870623811448034},
-      "planLabelPosition": {"lat":-0.0031962590870976285,"lng":0.005786886309544492},
+      "planLabelPosition": {"lat":-0.003198388140350847,"lng":0.005743339618051735},
       "navigation": [
-        { "timeDiff": 0, "speedUp": 5 },
-        { "timeDiff": 9, "links": [ { "nr": 6, "position": "right" } ] }
+        { "timeDiff": 0, "showAs": 12 },
+        { "timeDiff": 63 },
+        { "timeDiff": 87, "showAs": "6a", "links": [ { "nr": "uebungswiese", "position": "left" }, { "nr": "seetaxi_o", "position": "right"} ] },
+        { "timeDiff": 97, "showAs": "6a", "links": [ { "nr": "uebungswiese", "position": "left" }, { "nr": "seetaxi_o", "position": "right"} ] }
       ]
+    },
+    {
+      "nr": "6a",
+      "title": "Übungswiese links", 
+      "image": "assets/turrach/images/6.png",
+      "color": "red"
     },
     {
       "nr": 14, 
@@ -712,7 +721,7 @@
     {
       "nr": "wildkopf",
       "title": "Wildkopflift",
-      "image": "assets/images/schlepplift.png",
+      "image": "assets/images/sessel6.png",
       "color": "green",
       "disabled": true,
       "navigation": [
@@ -906,7 +915,7 @@
       "color": "green",
       "navigation": [
         { "timeDiff": 0, "speedUp": 40 },
-        { "timeDiff": 8, "links": [ { "nr": 9, "position": "right" }, { "nr": 12, "position": "left" } ] }
+        { "timeDiff": 8, "links": [ { "nr": 9, "position": "right" }, { "nr": 12, "position": "left" }, { "nr": "nf", "position": "left" } ] }
       ]
     },
     {
@@ -926,6 +935,21 @@
       "image": "assets/images/schlepplift.png",
       "disabled": true,
       "color": "green"
+    },
+    {
+      "nr": "nf",
+      "title": "Nocky Flitzer",
+      "image": "assets/images/rodel.png",
+      "color": "yellow",
+      "video": "e7RBvI-E2U0",
+      "labelPosition": {"lat":46.91506742850162,"lng":13.870190701730944},
+      "planLabelPosition": {"lat":-0.0028190968694049943,"lng":0.005461727332480848},
+      "rotation": 140,
+      "navigation": [
+        { "timeDiff" : 60, "rotation" : 155 },
+        { "timeDiff" : 120, "rotation" : 170 },
+        { "timeDiff" : 155, "links": [ { "nr": "panorama", "position": "right" } ] }
+      ]
     }
   ]
 }

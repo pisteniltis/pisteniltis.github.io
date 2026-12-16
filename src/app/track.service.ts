@@ -32,6 +32,7 @@ export interface Link {
 }
 export interface Navigation {
   timeDiff: number;
+  rotation?: number;
   showAs?: number | string;
   links?: Link[];
   speedUp?: number;
@@ -55,10 +56,12 @@ export interface Track {
   coordsTrackOnly?: Coords[];
   planCoords?: PlanCoords[];
   planCoordsTrackOnly?: PlanCoords[];
+  planCoordsNoSpline?: PlanCoords[];
   navigation? : Navigation[],
   labelPosition?: {lat: number, lng: number};
   planLabelPosition?: {lat: number, lng: number};
   polyline?: google.maps.Polyline;
+  polylineNoSpline?: google.maps.Polyline;
   labelMarker?: google.maps.Marker;
   start?: number;
   end?: number;
@@ -183,6 +186,7 @@ export class TrackService {
         if (t.planCoords[0].timeDiff == null) t.planCoords[0].timeDiff = 0;
         if (t.planCoords[t.planCoords.length - 1].timeDiff == null) t.planCoords[t.planCoords.length - 1].timeDiff = this.convertTimeDiffFromRT(t, t.coords![t.coords!.length - 1].timeDiff!);
         this.interpolateMissingData(t.planCoords, "timeDiff");
+        t.planCoordsNoSpline = t.planCoords;
         t.planCoords = this.bspline(t.planCoords)!;
       }
       t.planCoordsTrackOnly = [];
@@ -290,6 +294,16 @@ export class TrackService {
       for (const i in t.navigation)
         if (t.navigation[i].timeDiff > time) return +i == 0 ? undefined : t.navigation[+i - 1];
     return t.navigation?.[t.navigation.length - 1];
+  }
+
+  public getRotationByTimeDiff(t: Track, time: number): number | undefined
+  {
+    let rotation = t.rotation;
+    for (const navigation of t.navigation || []) {
+      if (navigation.timeDiff > time) break;
+      if (navigation.rotation != null) rotation = navigation.rotation;
+    }
+    return rotation;
   }
 
   public convertTimeDiffToRT(t: Track, time: number)

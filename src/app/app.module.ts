@@ -19,13 +19,11 @@ import { AppComponent } from './app.component';
 
 import { TrackViewComponent } from './track-view/track-view.component';
 import { FormsModule } from '@angular/forms';
-import { VRViewComponent } from './vr-view/vr-view.component';
 
 @NgModule({
   declarations: [
     AppComponent,
-    TrackViewComponent,
-    VRViewComponent
+    TrackViewComponent
   ],
   imports: [
     BrowserModule,
